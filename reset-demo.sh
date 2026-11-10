@@ -29,8 +29,9 @@ if ! git rev-parse -q --verify "refs/tags/$BASE_TAG" >/dev/null; then
   exit 1
 fi
 
-# Pracovné vetvy = všetky lokálne vetvy okrem main
-mapfile -t EXTRA_BRANCHES < <(git for-each-ref --format='%(refname:short)' refs/heads | grep -vx "$MAIN_BRANCH" || true)
+# Pracovné vetvy = všetky lokálne vetvy okrem main.
+# Bez mapfile a polí, aby script fungoval aj s bash 3.2 na macOS.
+EXTRA_BRANCHES="$(git for-each-ref --format='%(refname:short)' refs/heads | grep -vx "$MAIN_BRANCH" || true)"
 
 echo "Reset do bodu 0: $BASE_TAG ($(git rev-parse --short "$BASE_TAG"))"
 echo
@@ -41,7 +42,7 @@ echo "--- Commity po $BASE_TAG, ktoré sa zahodia (aktuálna vetva) ---"
 git log --oneline "$BASE_TAG"..HEAD || true
 echo
 echo "--- Lokálne vetvy, ktoré sa zmažú ---"
-if [ ${#EXTRA_BRANCHES[@]} -gt 0 ]; then printf '%s\n' "${EXTRA_BRANCHES[@]}"; else echo "(žiadne)"; fi
+if [ -n "$EXTRA_BRANCHES" ]; then echo "$EXTRA_BRANCHES"; else echo "(žiadne)"; fi
 echo
 
 if [ "$ASSUME_YES" -ne 1 ]; then
@@ -56,7 +57,8 @@ git checkout -f "$MAIN_BRANCH"
 git reset --hard "$BASE_TAG"
 git clean -fd
 
-for branch in "${EXTRA_BRANCHES[@]}"; do
+# Názvy git vetiev nemôžu obsahovať medzery, takže delenie slov je bezpečné.
+for branch in $EXTRA_BRANCHES; do
   git branch -D "$branch"
 done
 
